@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>羽球雙打輪轉模擬器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>羽球雙打輪轉模擬器</h1>
+    <div class="mode-switch" role="tablist">
+      <button type="button" class="mode-btn active" data-mode="scenario" role="tab" aria-selected="true">情境演練</button>
+      <button type="button" class="mode-btn" data-mode="freeplay" role="tab" aria-selected="false">自由對打</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <section class="court-wrap" aria-label="球場">
+      <div class="court-stage">
+        <svg id="court" viewBox="0 0 610 1340" preserveAspectRatio="xMidYMid meet" aria-label="羽球雙打場">
+          <g id="court-lines"></g>
+          <g id="ghost-layer"></g>
+          <g id="ball-layer"></g>
+          <g id="player-layer"></g>
+          <g id="overlay-layer"></g>
+        </svg>
+      </div>
+      <div class="court-legend">
+        <span class="dot dot-me"></span>我方
+        <span class="dot dot-opp"></span>對手
+        <span class="dot dot-ghost"></span>建議站位
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div id="scenario-panel" class="panel-section">
+        <h2>情境演練</h2>
+        <div class="scenario-info">
+          <div class="scenario-title" id="scenario-title">準備中…</div>
+          <div class="scenario-desc" id="scenario-desc"></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="btn-play-shot" class="primary">▶ 播放對手出招</button>
+          <button type="button" id="btn-check">確認站位</button>
+          <button type="button" id="btn-next">下一場景</button>
+          <button type="button" id="btn-reset">重來</button>
+        </div>
+        <div class="feedback" id="feedback" aria-live="polite"></div>
+        <div class="score">本回得分: <span id="score-correct">0</span> / <span id="score-total">0</span></div>
+      </div>
+
+      <div id="freeplay-panel" class="panel-section hidden">
+        <h2>自由對打</h2>
+        <div class="form-row">
+          <label>出招方</label>
+          <div class="seg" id="seg-side">
+            <button type="button" data-side="opp" class="active">對手</button>
+            <button type="button" data-side="me">我方</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>球種</label>
+          <select id="shot-select">
+            <option value="smash">殺球</option>
+            <option value="drop">切球 / 吊球</option>
+            <option value="clear">高遠球</option>
+            <option value="drive">平抽 / 腰帶</option>
+            <option value="net">網前小球</option>
+            <option value="push">推球</option>
+            <option value="kill">撲球</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>擊球者</label>
+          <select id="hitter-select">
+            <option value="opp1">對手 1</option>
+            <option value="opp2">對手 2</option>
+            <option value="me1">我方 1</option>
+            <option value="me2">我方 2</option>
+          </select>
+        </div>
+        <p class="hint-text">在球場上點擊落點即可出招。</p>
+        <div class="form-row toggle-row">
+          <label><input type="checkbox" id="toggle-hint" /> 顯示建議站位</label>
+        </div>
+        <div class="actions">
+          <button type="button" id="btn-freeplay-reset">重置位置</button>
+        </div>
+      </div>
+
+      <details class="player-settings" open>
+        <summary>球員設定 (持拍手 / 站姿)</summary>
+        <div class="player-row" data-id="me1">
+          <span class="row-label">我方 A</span>
+          <div class="seg seg-tiny">
+            <button type="button" data-hand="right" class="active">右手</button>
+            <button type="button" data-hand="left">左手</button>
+          </div>
+          <div class="seg seg-tiny">
+            <button type="button" data-stance="ready" class="active">準備</button>
+            <button type="button" data-stance="split">防守</button>
+            <button type="button" data-stance="lunge">弓步</button>
+          </div>
+        </div>
+        <div class="player-row" data-id="me2">
+          <span class="row-label">我方 B</span>
+          <div class="seg seg-tiny">
+            <button type="button" data-hand="right" class="active">右手</button>
+            <button type="button" data-hand="left">左手</button>
+          </div>
+          <div class="seg seg-tiny">
+            <button type="button" data-stance="ready" class="active">準備</button>
+            <button type="button" data-stance="split">防守</button>
+            <button type="button" data-stance="lunge">弓步</button>
+          </div>
+        </div>
+        <div class="player-row" data-id="opp1">
+          <span class="row-label">對手 1</span>
+          <div class="seg seg-tiny">
+            <button type="button" data-hand="right" class="active">右手</button>
+            <button type="button" data-hand="left">左手</button>
+          </div>
+          <div class="seg seg-tiny">
+            <button type="button" data-stance="ready" class="active">準備</button>
+            <button type="button" data-stance="split">防守</button>
+            <button type="button" data-stance="lunge">弓步</button>
+          </div>
+        </div>
+        <div class="player-row" data-id="opp2">
+          <span class="row-label">對手 2</span>
+          <div class="seg seg-tiny">
+            <button type="button" data-hand="right" class="active">右手</button>
+            <button type="button" data-hand="left">左手</button>
+          </div>
+          <div class="seg seg-tiny">
+            <button type="button" data-stance="ready" class="active">準備</button>
+            <button type="button" data-stance="split">防守</button>
+            <button type="button" data-stance="lunge">弓步</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="rules-help">
+        <summary>站位重點</summary>
+        <ul>
+          <li><b>進攻</b> (對手起高/我方殺切): 採前後站位, 前壓網、後場進攻。</li>
+          <li><b>防守</b> (對手殺/平抽): 採平行站位, 各守半邊。</li>
+          <li>誰擊球決定誰補位; 接切/接網前者通常上前場。</li>
+        </ul>
+      </details>
+    </aside>
+  </main>
+
+  <script src="src/court.js"></script>
+  <script src="src/shots.js"></script>
+  <script src="src/players.js"></script>
+  <script src="src/scenarios.js"></script>
+  <script src="src/coaching.js"></script>
+  <script src="src/opponent.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

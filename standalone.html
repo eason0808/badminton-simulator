@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f2126" />
+  <title>羽球雙打輪轉模擬器</title>
+  <style>
+:root {
+  --court-green: #2f7d4f;
+  --court-line: #f5f5f5;
+  --court-singles-line: rgba(245, 245, 245, 0.35);
+  --court-net: #1a1a1a;
+  --bg: #1f2126;
+  --panel-bg: #2a2d33;
+  --panel-border: #3a3e46;
+  --text: #ececec;
+  --text-dim: #a8acb3;
+  --accent: #f5a524;
+  --me: #4ea1ff;
+  --opp: #ff5b6e;
+  --ghost: #ffd866;
+  --good: #2ecc71;
+  --bad: #ff5b6e;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-size: 15px; line-height: 1.5;
+}
+.app-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 18px;
+  background: linear-gradient(180deg, #2a2d33, #20232a);
+  border-bottom: 1px solid var(--panel-border);
+}
+.app-header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.5px; }
+.mode-switch { display: flex; background: #1a1c21; border-radius: 999px; padding: 3px; gap: 2px; }
+.mode-btn {
+  background: transparent; border: none; color: var(--text-dim);
+  padding: 6px 14px; font-size: 14px; border-radius: 999px;
+  cursor: pointer; transition: all 0.15s ease;
+}
+.mode-btn.active { background: var(--accent); color: #1a1a1a; font-weight: 600; }
+.app-main {
+  display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px; padding: 16px; min-height: calc(100vh - 56px);
+}
+.court-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.court-stage {
+  width: 100%; max-width: 460px; aspect-ratio: 610 / 1340;
+  background: var(--court-green); border-radius: 8px;
+  box-shadow: var(--shadow); overflow: hidden;
+  touch-action: none; user-select: none;
+}
+#court { width: 100%; height: 100%; display: block; }
+.court-legend {
+  display: flex; gap: 14px; font-size: 13px;
+  color: var(--text-dim); align-items: center;
+}
+.dot {
+  display: inline-block; width: 12px; height: 12px;
+  border-radius: 50%; margin-right: 4px; vertical-align: -2px;
+}
+.dot-me { background: var(--me); }
+.dot-opp { background: var(--opp); }
+.dot-ghost { background: transparent; border: 2px dashed var(--ghost); }
+.panel {
+  background: var(--panel-bg); border: 1px solid var(--panel-border);
+  border-radius: 10px; padding: 14px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 14px; height: fit-content;
+}
+.panel-section h2 {
+  margin: 0 0 8px 0; font-size: 16px;
+  border-left: 3px solid var(--accent); padding-left: 8px;
+}
+.panel-section.hidden { display: none; }
+.scenario-info {
+  background: #1f2126; border-radius: 8px;
+  padding: 10px 12px; margin-bottom: 10px;
+  border: 1px solid #34373e;
+}
+.scenario-title { font-weight: 600; margin-bottom: 4px; }
+.scenario-desc { color: var(--text-dim); font-size: 13px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions button, .form-row select {
+  background: #34373e; border: 1px solid #44474f; color: var(--text);
+  padding: 7px 12px; border-radius: 6px; font-size: 13px;
+  cursor: pointer; transition: all 0.15s;
+}
+.actions button:hover { background: #3f434b; }
+.actions button.primary {
+  background: var(--accent); color: #1a1a1a;
+  border-color: var(--accent); font-weight: 600;
+}
+.actions button.primary:hover { filter: brightness(1.1); }
+.actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+.feedback {
+  margin-top: 10px; padding: 10px;
+  border-radius: 6px; font-size: 13px; min-height: 1px;
+}
+.feedback.good { background: rgba(46, 204, 113, 0.15); border: 1px solid rgba(46, 204, 113, 0.4); color: #aaf0c4; }
+.feedback.bad { background: rgba(255, 91, 110, 0.13); border: 1px solid rgba(255, 91, 110, 0.4); color: #ffc1c8; }
+.score { margin-top: 10px; font-size: 13px; color: var(--text-dim); }
+.form-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.form-row label { width: 64px; font-size: 13px; color: var(--text-dim); }
+.form-row select { flex: 1; }
+.toggle-row label { width: auto; }
+.seg { display: inline-flex; background: #1a1c21; border-radius: 6px; padding: 2px; }
+.seg button {
+  background: transparent; border: none; color: var(--text-dim);
+  padding: 5px 12px; border-radius: 5px; cursor: pointer; font-size: 13px;
+}
+.seg button.active { background: var(--accent); color: #1a1a1a; font-weight: 600; }
+.hint-text { font-size: 12px; color: var(--text-dim); margin: 4px 0 8px; }
+.rules-help {
+  background: #1f2126; border: 1px solid #34373e;
+  border-radius: 8px; padding: 8px 12px; font-size: 13px;
+}
+.rules-help summary { cursor: pointer; color: var(--text-dim); font-weight: 500; }
+.rules-help ul { margin: 8px 0 4px; padding-left: 20px; color: var(--text-dim); }
+.line-doubles { stroke: var(--court-line); stroke-width: 4; fill: none; }
+.line-singles { stroke: var(--court-singles-line); stroke-width: 3; fill: none; stroke-dasharray: 6 4; }
+.line-service { stroke: var(--court-line); stroke-width: 4; fill: none; }
+.line-net { stroke: var(--court-net); stroke-width: 6; fill: none; }
+.line-net-dash { stroke: #fff; stroke-width: 2; fill: none; stroke-dasharray: 8 6; opacity: 0.6; }
+.label-zone { fill: rgba(255,255,255,0.4); font-size: 28px; font-family: inherit; pointer-events: none; }
+.player { cursor: grab; transition: filter 0.15s; }
+.player:active { cursor: grabbing; }
+.player.draggable:hover .figure { filter: brightness(1.12); }
+.hit-area { fill: transparent; pointer-events: all; }
+.figure { filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4)); }
+.player-body, .player-head { stroke: rgba(0, 0, 0, 0.55); stroke-width: 2; stroke-linejoin: round; }
+.player.me .player-body, .player.me .player-head { fill: var(--me); }
+.player.opp .player-body, .player.opp .player-head { fill: var(--opp); }
+.foot { fill: #1a1a1a; stroke: rgba(255,255,255,0.35); stroke-width: 1.5; }
+.racquet-shaft { stroke: #d8d8d8; stroke-width: 2.5; stroke-linecap: round; }
+.racquet-head { fill: rgba(255,255,255,0.18); stroke: #ececec; stroke-width: 2; }
+.player-label {
+  fill: #fff; font-size: 18px; font-weight: 700;
+  text-anchor: middle; dominant-baseline: central; pointer-events: none;
+}
+.player-settings {
+  background: #1f2126; border: 1px solid #34373e;
+  border-radius: 8px; padding: 8px 12px; font-size: 13px;
+}
+.player-settings summary { cursor: pointer; color: var(--text-dim); font-weight: 500; }
+.player-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 6px 0; border-bottom: 1px dashed #34373e;
+}
+.player-row:last-child { border-bottom: none; }
+.player-row .row-label { width: 56px; font-size: 12px; color: var(--text-dim); }
+.seg-tiny button { padding: 3px 8px; font-size: 11px; }
+.ghost-marker {
+  fill: none; stroke: var(--ghost); stroke-width: 3;
+  stroke-dasharray: 8 6; opacity: 0.85; pointer-events: none;
+}
+.ball { fill: #fff; stroke: #1a1a1a; stroke-width: 1.5; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); }
+.shot-trail { stroke: rgba(255, 255, 255, 0.65); stroke-width: 3; fill: none; stroke-linecap: round; pointer-events: none; }
+.landing-marker { fill: rgba(245, 165, 36, 0.25); stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 3; pointer-events: none; }
+@media (max-width: 800px) {
+  .app-header { flex-direction: column; gap: 10px; align-items: stretch; }
+  .app-header h1 { text-align: center; font-size: 16px; }
+  .app-main { grid-template-columns: 1fr; padding: 10px; }
+  .court-stage { max-width: 380px; }
+  .panel { order: 2; }
+}
+@media (max-width: 420px) {
+  .court-stage { max-width: 100%; }
+  .actions button { flex: 1 1 calc(50% - 6px); }
+}
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <h1>羽球雙打輪轉模擬器</h1>
+    <div class="mode-switch" role="tablist">
+      <button type="button" class="mode-btn active" data-mode="scenario" role="tab" aria-selected="true">情境演練</button>
+      <button type="button" class="mode-btn" data-mode="freeplay" role="tab" aria-selected="false">自由對打</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <section class="court-wrap" aria-label="球場">
+      <div class="court-stage">
+        <svg id="court" viewBox="0 0 610 1340" preserveAspectRatio="xMidYMid meet" aria-label="羽球雙打場">
+          <g id="court-lines"></g>
+          <g id="ghost-layer"></g>
+          <g id="ball-layer"></g>
+          <g id="player-layer"></g>
+          <g id="overlay-layer"></g>
+        </svg>
+      </div>
+      <div class="court-legend">
+        <span class="dot dot-me"></span>我方
+        <span class="dot dot-opp"></span>對手
+        <span class="dot dot-ghost"></span>建議站位
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div id="scenario-panel" class="panel-section">
+        <h2>情境演練</h2>
+        <div class="scenario-info">
+          <div class="scenario-title" id="scenario-title">準備中…</div>
+          <div class="scenario-desc" id="scenario-desc"></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="btn-play-shot" class="primary">▶ 播放對手出招</button>
+          <button type="button" id="btn-check">確認站位</button>
+          <button type="button" id="btn-next">下一場景</button>
+          <button type="button" id="btn-reset">重來</button>
+        </div>
+        <div class="feedback" id="feedback" aria-live="polite"></div>
+        <div class="score">本回得分: <span id="score-correct">0</span> / <span id="score-total">0</span></div>
+      </div>
+
+      <div id="freeplay-panel" class="panel-section hidden">
+        <h2>自由對打</h2>
+        <div class="form-row">
+          <label>出招方</label>
+          <div class="seg" id="seg-side">
+            <button type="button" data-side="opp" class="active">對手</button>
+            <button type="button" data-side="me">我方</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>球種</label>
+          <select id="shot-select">
+            <option value="smash">殺球</option>
+            <option value="drop">切球 / 吊球</option>
+            <option value="clear">高遠球</option>
+            <option value="drive">平抽 / 腰帶</option>
+            <option value="net">網前小球</option>
+            <option value="push">推球</option>
+            <option value="kill">撲球</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>擊球者</label>
+          <select id="hitter-select">
+            <option value="opp1">對手 1</option>
+            <option value="opp2">對手 2</option>
+            <option value="me1">我方 1</option>
+            <option value="me2">我方 2</option>
+          </select>
+        </div>
+        <p class="hint-text">在球場上點擊落點即可出招。</p>
+        <div class="form-row toggle-row">
+          <label><input type="checkbox" id="toggle-hint" /> 顯示建議站位</label>
+        </div>
+        <div class="actions">
+          <button type="button" id="btn-freeplay-reset">重置位置</button>
+        </div>
+      </div>
+
+      <details class="player-settings" open>
+        <summary>球員設定 (持拍手 / 站姿)</summary>
+        <div class="player-row" data-id="me1">
+          <span class="row-label">我方 A</span>
+          <div class="seg seg-tiny">
+            <button type="button" data-hand="right" class="active">右手</button>
+            <button type="button" data-hand="left">左手</button>
+          </div>
+          <div class="seg seg-tiny">
+            <button type="button" data-stance="ready" class="active">準備</button>
+            <button type="button" data-stance="split">防守</button>
+            <button type="button" data-stance="lunge">弓步</button>
+          </div>
+        </div>
+        <div class="player-row" data-id="me2">
+          <span class="row-label">我方 B</span>
+          <div class="seg seg-tiny">
+            <button type="button" data-hand="right" class="active">右手</button>
+            <button type="button" data-hand="left">左手</button>
+          </div>
+          <div class="seg seg-tiny">
+            <button type="button" data-stance="ready" class="active">準備</button>
+            <button type="button" data-stance="split">防守</button>
+            <button type="button" data-stance="lunge">弓步</button>
+          </div>
+        </div>
+        <div class="player-row" data-id="opp1">
+          <span class="row-label">對手 1</span>
+          <div class="seg seg-tiny">
+            <button type="button" data-hand="right" class="active">右手</button>
+            <button type="button" data-hand="left">左手</button>
+          </div>
+          <div class="seg seg-tiny">
+            <button type="button" data-stance="ready" class="active">準備</button>
+            <button type="button" data-stance="split">防守</button>
+            <button type="button" data-stance="lunge">弓步</button>
+          </div>
+        </div>
+        <div class="player-row" data-id="opp2">
+          <span class="row-label">對手 2</span>
+          <div class="seg seg-tiny">
+            <button type="button" data-hand="right" class="active">右手</button>
+            <button type="button" data-hand="left">左手</button>
+          </div>
+          <div class="seg seg-tiny">
+            <button type="button" data-stance="ready" class="active">準備</button>
+            <button type="button" data-stance="split">防守</button>
+            <button type="button" data-stance="lunge">弓步</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="rules-help">
+        <summary>站位重點</summary>
+        <ul>
+          <li><b>進攻</b> (對手起高/我方殺切): 採前後站位, 前壓網、後場進攻。</li>
+          <li><b>防守</b> (對手殺/平抽): 採平行站位, 各守半邊。</li>
+          <li>誰擊球決定誰補位; 接切/接網前者通常上前場。</li>
+        </ul>
+      </details>
+    </aside>
+  </main>
+
+  <script>
+(function(){
+'use strict';
+const App = {};
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// ===== court =====
+const COURT = { width: 610, length: 1340, netY: 670, shortServiceFromNet: 198, longServiceFromBack: 76, singlesInset: 46 };
+function el(name, attrs) {
+  const node = document.createElementNS(SVG_NS, name);
+  if (attrs) for (const k in attrs) node.setAttribute(k, String(attrs[k]));
+  return node;
+}
+function drawCourt(linesGroup) {
+  while (linesGroup.firstChild) linesGroup.removeChild(linesGroup.firstChild);
+  const W = COURT.width, L = COURT.length, NET = COURT.netY;
+  const SS = COURT.shortServiceFromNet, LS = COURT.longServiceFromBack, SI = COURT.singlesInset;
+  linesGroup.appendChild(el('rect', { x: 0, y: 0, width: W, height: L, class: 'line-doubles' }));
+  linesGroup.appendChild(el('line', { x1: SI, y1: 0, x2: SI, y2: L, class: 'line-singles' }));
+  linesGroup.appendChild(el('line', { x1: W - SI, y1: 0, x2: W - SI, y2: L, class: 'line-singles' }));
+  linesGroup.appendChild(el('line', { x1: 0, y1: NET - SS, x2: W, y2: NET - SS, class: 'line-service' }));
+  linesGroup.appendChild(el('line', { x1: 0, y1: NET + SS, x2: W, y2: NET + SS, class: 'line-service' }));
+  linesGroup.appendChild(el('line', { x1: 0, y1: LS, x2: W, y2: LS, class: 'line-service' }));
+  linesGroup.appendChild(el('line', { x1: 0, y1: L - LS, x2: W, y2: L - LS, class: 'line-service' }));
+  linesGroup.appendChild(el('line', { x1: W / 2, y1: 0, x2: W / 2, y2: NET - SS, class: 'line-service' }));
+  linesGroup.appendChild(el('line', { x1: W / 2, y1: NET + SS, x2: W / 2, y2: L, class: 'line-service' }));
+  linesGroup.appendChild(el('line', { x1: 0, y1: NET, x2: W, y2: NET, class: 'line-net' }));
+  linesGroup.appendChild(el('line', { x1: 0, y1: NET, x2: W, y2: NET, class: 'line-net-dash' }));
+  const zone = (x, y, t) => {
+    const n = el('text', { x, y, class: 'label-zone' });
+    n.textContent = t; n.setAttribute('text-anchor', 'middle'); return n;
+  };
+  linesGroup.appendChild(zone(W * 0.25, NET + SS + 60, '左'));
+  linesGroup.appendChild(zone(W * 0.75, NET + SS + 60, '右'));
+  linesGroup.appendChild(zone(W * 0.25, NET - SS - 30, '右'));
+  linesGroup.appendChild(zone(W * 0.75, NET - SS - 30, '左'));
+}
+function clientToSvg(svg, clientX, clientY) {
+  const pt = svg.createSVGPoint(); pt.x = clientX; pt.y = clientY;
+  const m = svg.getScreenCTM();
+  if (!m) return { x: 0, y: 0 };
+  const p = pt.matrixTransform(m.inverse());
+  return { x: p.x, y: p.y };
+}
+function clampToCourt(x, y) {
+  const margin = 30;
+  return { x: Math.max(-margin, Math.min(COURT.width + margin, x)), y: Math.max(-margin, Math.min(COURT.length + margin, y)) };
+}
+const inMyHalf = (y) => y >= COURT.netY;
+const inOppHalf = (y) => y <= COURT.netY;
+const inBounds = (x, y) => x >= 0 && x <= COURT.width && y >= 0 && y <= COURT.length;
+
+// ===== shots =====
+const SHOT_TYPES = {
+  smash: { label: '殺球', duration: 420, arc: 'flat', color: '#ff5b6e' },
+  drop:  { label: '切球/吊球', duration: 720, arc: 'curve', color: '#f5a524' },
+  clear: { label: '高遠球', duration: 900, arc: 'high', color: '#4ea1ff' },
+  drive: { label: '平抽/腰帶', duration: 480, arc: 'flat', color: '#ec6cf3' },
+  net:   { label: '網前小球', duration: 600, arc: 'curve', color: '#9eff7e' },
+  push:  { label: '推球', duration: 540, arc: 'flat', color: '#ffe082' },
+  kill:  { label: '撲球', duration: 380, arc: 'flat', color: '#ff8a65' },
+};
+function midPoint(from, to, arc) {
+  const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2;
+  if (arc === 'flat') return { x: mx, y: my };
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const offset = arc === 'high' ? 90 : 50;
+  return { x: mx + nx * offset, y: my + ny * offset };
+}
+function bezier(t, from, ctrl, to) {
+  const u = 1 - t;
+  return { x: u * u * from.x + 2 * u * t * ctrl.x + t * t * to.x, y: u * u * from.y + 2 * u * t * ctrl.y + t * t * to.y };
+}
+function animateShot(ballLayer, from, to, shotKey) {
+  const def = SHOT_TYPES[shotKey] || SHOT_TYPES.clear;
+  const ctrl = midPoint(from, to, def.arc);
+  const trail = document.createElementNS(SVG_NS, 'path');
+  trail.setAttribute('class', 'shot-trail');
+  trail.setAttribute('stroke', def.color);
+  trail.setAttribute('opacity', '0.7');
+  trail.setAttribute('d', `M ${from.x} ${from.y} Q ${ctrl.x} ${ctrl.y} ${to.x} ${to.y}`);
+  ballLayer.appendChild(trail);
+  const ball = document.createElementNS(SVG_NS, 'circle');
+  ball.setAttribute('class', 'ball'); ball.setAttribute('r', 9);
+  ball.setAttribute('cx', from.x); ball.setAttribute('cy', from.y);
+  ballLayer.appendChild(ball);
+  const landing = document.createElementNS(SVG_NS, 'circle');
+  landing.setAttribute('class', 'landing-marker'); landing.setAttribute('r', 22);
+  landing.setAttribute('cx', to.x); landing.setAttribute('cy', to.y);
+  landing.setAttribute('opacity', '0');
+  ballLayer.appendChild(landing);
+  return new Promise((resolve) => {
+    const start = performance.now();
+    function frame(now) {
+      const t = Math.min(1, (now - start) / def.duration);
+      const p = bezier(t, from, ctrl, to);
+      ball.setAttribute('cx', p.x); ball.setAttribute('cy', p.y);
+      landing.setAttribute('opacity', String(t * 0.9));
+      if (t < 1) requestAnimationFrame(frame);
+      else {
+        setTimeout(() => {
+          ball.remove();
+          trail.style.transition = 'opacity 0.5s'; trail.style.opacity = '0';
+          landing.style.transition = 'opacity 0.6s'; landing.style.opacity = '0';
+          setTimeout(() => { trail.remove(); landing.remove(); }, 600);
+        }, 700);
+        resolve();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+function clearBallLayer(ballLayer) {
+  while (ballLayer.firstChild) ballLayer.removeChild(ballLayer.firstChild);
+}
+
+// ===== players =====
+const DEFAULT_POSITIONS = {
+  opp1: { x: COURT.width * 0.25, y: 220 },
+  opp2: { x: COURT.width * 0.75, y: 220 },
+  me1:  { x: COURT.width * 0.25, y: COURT.length - 220 },
+  me2:  { x: COURT.width * 0.75, y: COURT.length - 220 },
+};
+const STANCES = {
+  ready:  { L: { cx: -9,  cy: 34 }, R: { cx: 9,   cy: 34 } },
+  split:  { L: { cx: -15, cy: 36 }, R: { cx: 15,  cy: 36 } },
+  lunge:  { L: { cx: -7,  cy: 26 }, R: { cx: 13,  cy: 40 } },
+};
+const BODY_PATH = 'M -8,-12 L -22,2 L -22,26 Q -22,30 -18,30 L 18,30 Q 22,30 22,26 L 22,2 L 8,-12 Z';
+function createPlayers(layer, state, opts) {
+  opts = opts || {};
+  while (layer.firstChild) layer.removeChild(layer.firstChild);
+  const elements = {};
+  const ids = ['opp1', 'opp2', 'me1', 'me2'];
+  for (const id of ids) {
+    const isMe = id.startsWith('me');
+    const g = el('g', { class: 'player ' + (isMe ? 'me' : 'opp') + ' draggable', 'data-id': id });
+    const figure = el('g', { class: 'figure', transform: isMe ? '' : 'rotate(180)' });
+    figure.appendChild(el('circle', { class: 'hit-area', cx: 0, cy: 2, r: 44 }));
+    const racquet = el('g', { class: 'racquet' });
+    racquet.appendChild(el('line', { class: 'racquet-shaft', x1: 18, y1: -2, x2: 33, y2: 14 }));
+    racquet.appendChild(el('ellipse', { class: 'racquet-head', cx: 37, cy: 18, rx: 6, ry: 9 }));
+    figure.appendChild(racquet);
+    const feetGroup = el('g', { class: 'feet' });
+    const footL = el('ellipse', { class: 'foot foot-left', cx: -9, cy: 34, rx: 4, ry: 6 });
+    const footR = el('ellipse', { class: 'foot foot-right', cx: 9, cy: 34, rx: 4, ry: 6 });
+    feetGroup.appendChild(footL); feetGroup.appendChild(footR);
+    figure.appendChild(feetGroup);
+    figure.appendChild(el('path', { class: 'player-body', d: BODY_PATH }));
+    figure.appendChild(el('circle', { class: 'player-head', cx: 0, cy: -26, r: 13 }));
+    const t = el('text', { class: 'player-label', x: 0, y: 10, transform: isMe ? '' : 'rotate(180)' });
+    t.textContent = isMe ? (id === 'me1' ? 'A' : 'B') : (id === 'opp1' ? '1' : '2');
+    figure.appendChild(t);
+    g.appendChild(figure);
+    layer.appendChild(g);
+    elements[id] = { group: g, figure, racquet, footL, footR, text: t };
+  }
+  const render = () => {
+    for (const id of ids) {
+      const p = state.players[id];
+      elements[id].group.setAttribute('transform', `translate(${p.x}, ${p.y})`);
+    }
+  };
+  render();
+  const applyHandedness = (id, hand) => {
+    elements[id].racquet.setAttribute('transform', hand === 'left' ? 'scale(-1, 1)' : '');
+  };
+  const applyStance = (id, stance) => {
+    const s = STANCES[stance] || STANCES.ready;
+    elements[id].footL.setAttribute('cx', s.L.cx);
+    elements[id].footL.setAttribute('cy', s.L.cy);
+    elements[id].footR.setAttribute('cx', s.R.cx);
+    elements[id].footR.setAttribute('cy', s.R.cy);
+  };
+  for (const id of ids) {
+    applyHandedness(id, (state.handedness && state.handedness[id]) || 'right');
+    applyStance(id, (state.stance && state.stance[id]) || 'ready');
+  }
+  const svg = layer.ownerSVGElement;
+  const dragState = { id: null, pointerId: null, dx: 0, dy: 0 };
+  for (const id of ids) {
+    const g = elements[id].group;
+    const isMe = id.startsWith('me');
+    g.addEventListener('pointerdown', (e) => {
+      if (opts.canDrag && !opts.canDrag(id)) return;
+      e.preventDefault();
+      try { g.setPointerCapture(e.pointerId); } catch {}
+      dragState.id = id; dragState.pointerId = e.pointerId;
+      const svgP = clientToSvg(svg, e.clientX, e.clientY);
+      const p = state.players[id];
+      dragState.dx = svgP.x - p.x; dragState.dy = svgP.y - p.y;
+      g.style.cursor = 'grabbing';
+    });
+    g.addEventListener('pointermove', (e) => {
+      if (dragState.id !== id) return;
+      const svgP = clientToSvg(svg, e.clientX, e.clientY);
+      const next = clampToCourt(svgP.x - dragState.dx, svgP.y - dragState.dy);
+      if (isMe) {
+        const minY = COURT.netY + 5;
+        if (next.y < minY) next.y = minY;
+      } else {
+        const maxY = COURT.netY - 5;
+        if (next.y > maxY) next.y = maxY;
+      }
+      state.players[id].x = next.x; state.players[id].y = next.y;
+      render();
+    });
+    const release = (e) => {
+      if (dragState.id !== id) return;
+      try { g.releasePointerCapture(e.pointerId); } catch {}
+      dragState.id = null; dragState.pointerId = null;
+      g.style.cursor = '';
+    };
+    g.addEventListener('pointerup', release);
+    g.addEventListener('pointercancel', release);
+  }
+  return { render, setHandedness: applyHandedness, setStance: applyStance };
+}
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// ===== scenarios =====
+const W = COURT.width, NET = COURT.netY;
+const myFront = (r=0.5) => ({ x: W * r, y: NET + 180 });
+const myMid   = (r=0.5) => ({ x: W * r, y: NET + 330 });
+const myBack  = (r=0.5) => ({ x: W * r, y: NET + 480 });
+const oppBack = (r=0.5) => ({ x: W * r, y: 200 });
+const initAttack = { opp1: oppBack(0.3), opp2: { x: W * 0.5, y: NET - 200 }, me1: myMid(0.3), me2: myMid(0.7) };
+const initDef = { opp1: { x: W * 0.3, y: NET - 200 }, opp2: { x: W * 0.7, y: NET - 200 }, me1: myMid(0.3), me2: myMid(0.7) };
+const initFront = { opp1: { x: W * 0.5, y: NET - 130 }, opp2: oppBack(0.5), me1: myMid(0.3), me2: myMid(0.7) };
+const SCENARIOS = [
+  { id:'smash-straight', title:'對手後場直線殺球', desc:'對手 1 在左後場直線殺到你方左半中場。', shot:'smash', initial:initAttack, fromKey:'opp1', landing:{x:W*0.28,y:NET+280}, ideal:[myMid(0.25),myMid(0.75)], formation:'平行防守', explain:'對手殺球時雙方應採平行站位 (兩人並排), 各守一半場區, 重心壓低、拍面在身前準備接殺。' },
+  { id:'smash-cross', title:'對手後場斜線殺球', desc:'對手 1 從左後場斜殺到你方右半中場。', shot:'smash', initial:initAttack, fromKey:'opp1', landing:{x:W*0.72,y:NET+280}, ideal:[myMid(0.25),myMid(0.75)], formation:'平行防守', explain:'不論直線斜線, 接殺一律平行站位; 斜線殺球比直線慢, 站位重心可略前。' },
+  { id:'drop-straight', title:'對手後場切球到你前場', desc:'對手 2 從右後場切到你方右前場。', shot:'drop', initial:Object.assign({},initAttack,{opp2:oppBack(0.7)}), fromKey:'opp2', landing:{x:W*0.72,y:NET+110}, ideal:[myFront(0.7),myBack(0.4)], formation:'前後攻擊', explain:'對手切球落於你前場, 應由近側球員上前撲/搓, 隊友迅速退到後場補位形成前後攻擊站位。' },
+  { id:'clear-straight', title:'對手後場高遠到你後場', desc:'對手 1 起一拍高遠到你方左後場。', shot:'clear', initial:initDef, fromKey:'opp1', landing:{x:W*0.25,y:NET+470}, ideal:[{x:W*0.30,y:NET+470},{x:W*0.6,y:NET+200}], formation:'前後攻擊', explain:'對手起高給你, 你方轉攻擊: 接球者退到後場準備殺/吊, 隊友立即前移形成前後站位。' },
+  { id:'drive-mid', title:'對手平抽到你左中', desc:'對手 2 平抽腰帶到你方左半中場。', shot:'drive', initial:initDef, fromKey:'opp2', landing:{x:W*0.28,y:NET+240}, ideal:[myMid(0.25),myMid(0.75)], formation:'平行中場', explain:'平抽球速快, 雙方平行中場守住, 拍面舉高在身前隨時反抽。' },
+  { id:'net-shot', title:'對手網前搓小球', desc:'對手前場搓一個極短的網前球到你方左前。', shot:'net', initial:initFront, fromKey:'opp1', landing:{x:W*0.25,y:NET+70}, ideal:[myFront(0.25),myBack(0.55)], formation:'前後攻擊', explain:'前場小球由近側球員上前撲或回搓, 隊友退到後場補位; 切忌兩人都壓網。' },
+  { id:'push-back', title:'對手前場推後場', desc:'對手前場壓網突然推到你方右後。', shot:'push', initial:initFront, fromKey:'opp1', landing:{x:W*0.72,y:NET+440}, ideal:[{x:W*0.7,y:NET+470},{x:W*0.4,y:NET+200}], formation:'前後攻擊', explain:'對手推後場想打亂你站位, 後場接球者主動退接準備殺/切, 隊友前移補網, 維持前後攻擊。' },
+  { id:'kill-net', title:'對手撲球下壓', desc:'對手在你方網前撲球, 球速極快下壓到中場。', shot:'kill', initial:Object.assign({},initFront,{opp1:{x:W*0.5,y:NET-90}}), fromKey:'opp1', landing:{x:W*0.5,y:NET+200}, ideal:[myMid(0.25),myMid(0.75)], formation:'平行近身防守', explain:'對手撲球, 你方反應時間極短: 立刻平行近身, 拍面舉高在臉前格擋, 重心穩。' },
+  { id:'smash-body', title:'對手追身殺球', desc:'對手後場直接殺向你方中央追身位置。', shot:'smash', initial:initAttack, fromKey:'opp1', landing:{x:W*0.5,y:NET+240}, ideal:[myMid(0.3),myMid(0.7)], formation:'平行防守', explain:'追身殺球的關鍵是平行站位 + 拍面護住身體中線; 兩人平均距離不要重疊也不要太開。' },
+  { id:'drop-cross', title:'對手後場斜切', desc:'對手 1 從左後場斜切到你方右前。', shot:'drop', initial:initAttack, fromKey:'opp1', landing:{x:W*0.72,y:NET+110}, ideal:[myFront(0.7),myBack(0.35)], formation:'前後攻擊', explain:'斜切讓你左右拉扯; 右側球員上前接搓, 左側球員退後場守, 不要兩人都跑去同邊。' },
+];
+
+// ===== coaching =====
+const TOLERANCE = 80;
+function bestAssignment(players, ideals) {
+  const a = distance(players[0], ideals[0]) + distance(players[1], ideals[1]);
+  const b = distance(players[0], ideals[1]) + distance(players[1], ideals[0]);
+  if (a <= b) return { pairs: [{player:0,ideal:0,d:distance(players[0],ideals[0])},{player:1,ideal:1,d:distance(players[1],ideals[1])}], total: a };
+  return { pairs: [{player:0,ideal:1,d:distance(players[0],ideals[1])},{player:1,ideal:0,d:distance(players[1],ideals[0])}], total: b };
+}
+function scorePositioning(state, scenario) {
+  const players = [state.players.me1, state.players.me2];
+  const r = bestAssignment(players, scenario.ideal);
+  const ok = r.pairs.every(p => p.d <= TOLERANCE);
+  return { ok, maxDeviation: Math.max(...r.pairs.map(p=>p.d)) };
+}
+function showGhosts(layer, ideals) {
+  clearGhosts(layer);
+  for (const p of ideals) {
+    const c = document.createElementNS(SVG_NS, 'circle');
+    c.setAttribute('class', 'ghost-marker');
+    c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', 36);
+    layer.appendChild(c);
+  }
+}
+function clearGhosts(layer) { while (layer.firstChild) layer.removeChild(layer.firstChild); }
+function buildFeedback(scoring, scenario) {
+  if (scoring.ok) return { tone: 'good', html: `✅ <b>站位正確</b> (${scenario.formation})<br>${scenario.explain}` };
+  return { tone: 'bad', html: `❌ 站位偏差 <b>${Math.round(scoring.maxDeviation)} cm</b> (建議: ${scenario.formation})<br>${scenario.explain}` };
+}
+
+// ===== main =====
+const state = {
+  mode: 'scenario',
+  players: JSON.parse(JSON.stringify(DEFAULT_POSITIONS)),
+  handedness: { opp1: 'right', opp2: 'right', me1: 'right', me2: 'right' },
+  stance:     { opp1: 'ready', opp2: 'ready', me1: 'ready', me2: 'ready' },
+  scenarioIndex: 0,
+  scenarioPlayed: false,
+  scenarioConfirmed: false,
+  isAnimating: false,
+  score: { correct: 0, total: 0 },
+};
+const $ = (id) => document.getElementById(id);
+const svg = $('court');
+const linesGroup = $('court-lines');
+const ghostLayer = $('ghost-layer');
+const ballLayer = $('ball-layer');
+const playerLayer = $('player-layer');
+const scenarioPanel = $('scenario-panel');
+const freeplayPanel = $('freeplay-panel');
+const titleEl = $('scenario-title');
+const descEl = $('scenario-desc');
+const feedbackEl = $('feedback');
+const scoreCorrectEl = $('score-correct');
+const scoreTotalEl = $('score-total');
+const btnPlay = $('btn-play-shot');
+const btnCheck = $('btn-check');
+const btnNext = $('btn-next');
+const btnReset = $('btn-reset');
+const btnFreeReset = $('btn-freeplay-reset');
+const shotSelect = $('shot-select');
+const hitterSelect = $('hitter-select');
+const segSide = $('seg-side');
+
+drawCourt(linesGroup);
+const playerCtl = createPlayers(playerLayer, state, {
+  canDrag: (id) => {
+    if (state.isAnimating) return false;
+    if (state.mode === 'freeplay') return true;
+    return id.startsWith('me');
+  }
+});
+
+document.querySelectorAll('.mode-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+});
+function switchMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll('.mode-btn').forEach((b) => {
+    const active = b.dataset.mode === mode;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  scenarioPanel.classList.toggle('hidden', mode !== 'scenario');
+  freeplayPanel.classList.toggle('hidden', mode !== 'freeplay');
+  clearBallLayer(ballLayer); clearGhosts(ghostLayer);
+  feedbackEl.className = 'feedback'; feedbackEl.innerHTML = '';
+  if (mode === 'scenario') loadScenario(state.scenarioIndex);
+  else setupForFreeplay();
+}
+function loadScenario(idx) {
+  state.scenarioIndex = ((idx % SCENARIOS.length) + SCENARIOS.length) % SCENARIOS.length;
+  const sc = SCENARIOS[state.scenarioIndex];
+  state.scenarioPlayed = false; state.scenarioConfirmed = false;
+  for (const id of Object.keys(sc.initial)) {
+    state.players[id].x = sc.initial[id].x;
+    state.players[id].y = sc.initial[id].y;
+  }
+  playerCtl.render();
+  clearBallLayer(ballLayer); clearGhosts(ghostLayer);
+  feedbackEl.className = 'feedback'; feedbackEl.innerHTML = '';
+  titleEl.textContent = `${state.scenarioIndex + 1}. ${sc.title}`;
+  descEl.textContent = sc.desc;
+  btnPlay.disabled = false; btnCheck.disabled = true; btnNext.disabled = false;
+}
+btnPlay.addEventListener('click', async () => {
+  if (state.mode !== 'scenario' || state.isAnimating) return;
+  const sc = SCENARIOS[state.scenarioIndex];
+  state.isAnimating = true; btnPlay.disabled = true;
+  feedbackEl.className = 'feedback';
+  feedbackEl.innerHTML = `對手正在出招: <b>${SHOT_TYPES[sc.shot].label}</b>…`;
+  await animateShot(ballLayer, state.players[sc.fromKey], sc.landing, sc.shot);
+  state.isAnimating = false; state.scenarioPlayed = true; btnCheck.disabled = false;
+  feedbackEl.innerHTML = '請拖曳 A、B 兩位球員到正確的接球/防守站位, 然後按「確認站位」。';
+});
+btnCheck.addEventListener('click', () => {
+  if (!state.scenarioPlayed || state.scenarioConfirmed) return;
+  const sc = SCENARIOS[state.scenarioIndex];
+  const r = scorePositioning(state, sc);
+  const fb = buildFeedback(r, sc);
+  feedbackEl.className = `feedback ${fb.tone}`;
+  feedbackEl.innerHTML = fb.html;
+  showGhosts(ghostLayer, sc.ideal);
+  state.scenarioConfirmed = true;
+  state.score.total += 1;
+  if (r.ok) state.score.correct += 1;
+  scoreCorrectEl.textContent = state.score.correct;
+  scoreTotalEl.textContent = state.score.total;
+  btnCheck.disabled = true;
+});
+btnNext.addEventListener('click', () => loadScenario(state.scenarioIndex + 1));
+btnReset.addEventListener('click', () => loadScenario(state.scenarioIndex));
+
+svg.addEventListener('click', (e) => {
+  if (state.mode !== 'freeplay' || state.isAnimating) return;
+  if (e.target.closest('.player')) return;
+  const p = clientToSvg(svg, e.clientX, e.clientY);
+  if (!inBounds(p.x, p.y)) return;
+  const hitter = hitterSelect.value;
+  const shot = shotSelect.value;
+  const side = segSide.querySelector('button.active').dataset.side;
+  if (side === 'opp' && hitter.startsWith('me')) return;
+  if (side === 'me' && hitter.startsWith('opp')) return;
+  const target_ok = side === 'opp' ? inMyHalf(p.y) : inOppHalf(p.y);
+  if (!target_ok) {
+    feedbackEl.className = 'feedback bad';
+    feedbackEl.innerHTML = '落點需在對方半場';
+    setTimeout(() => {
+      if (state.mode === 'freeplay') { feedbackEl.className = 'feedback'; feedbackEl.innerHTML = ''; }
+    }, 1500);
+    return;
+  }
+  state.isAnimating = true;
+  animateShot(ballLayer, state.players[hitter], p, shot).then(() => {
+    state.isAnimating = false;
+  });
+});
+segSide.querySelectorAll('button').forEach((b) => {
+  b.addEventListener('click', () => {
+    segSide.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    const side = b.dataset.side;
+    Array.from(hitterSelect.options).forEach((opt) => {
+      const isOpp = opt.value.startsWith('opp');
+      opt.hidden = (side === 'opp' && !isOpp) || (side === 'me' && isOpp);
+    });
+    const valid = Array.from(hitterSelect.options).find((o) => !o.hidden);
+    if (valid) hitterSelect.value = valid.value;
+  });
+});
+btnFreeReset.addEventListener('click', () => setupForFreeplay());
+
+document.querySelectorAll('.player-row').forEach((row) => {
+  const id = row.dataset.id;
+  row.querySelectorAll('[data-hand]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.handedness[id] = b.dataset.hand;
+      playerCtl.setHandedness(id, b.dataset.hand);
+      row.querySelectorAll('[data-hand]').forEach((x) => x.classList.toggle('active', x === b));
+    });
+  });
+  row.querySelectorAll('[data-stance]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.stance[id] = b.dataset.stance;
+      playerCtl.setStance(id, b.dataset.stance);
+      row.querySelectorAll('[data-stance]').forEach((x) => x.classList.toggle('active', x === b));
+    });
+  });
+});
+
+function setupForFreeplay() {
+  for (const id of Object.keys(DEFAULT_POSITIONS)) {
+    state.players[id].x = DEFAULT_POSITIONS[id].x;
+    state.players[id].y = DEFAULT_POSITIONS[id].y;
+  }
+  playerCtl.render();
+  clearBallLayer(ballLayer); clearGhosts(ghostLayer);
+  feedbackEl.className = 'feedback';
+  feedbackEl.innerHTML = '點擊球場上對方半場任意位置即可由「出招方」打出該球種。';
+  segSide.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.side === 'opp'));
+  Array.from(hitterSelect.options).forEach((opt) => { opt.hidden = !opt.value.startsWith('opp'); });
+  hitterSelect.value = 'opp1';
+}
+
+loadScenario(0);
+})();
+  </script>
+</body>
+</html>
